@@ -1,0 +1,87 @@
+﻿PROBITA — Module Commerce & Stratégie Commerciale
+ESIGELEC · PING 31bis · Groupe 2
+Interface 更新日志
+
+V0.1 | 2026-12-27
+=================
+
+一、版本概述
+完成 React + TypeScript + Vite 前端基础框架。界面使用法语，新增
+react-router-dom 和 lucide-react，分别用于页面路由和图标。
+
+二、功能与页面
+- Connexion：品牌标识、密码显示与隐藏、表单验证、法语错误提示和演示账户说明。
+- 模拟认证：未登录时跳转至登录页，登录后进入首页。sessionStorage 保存登录状态，
+  刷新页面后仍有效。点击 Déconnexion 清除状态并返回登录页。
+- AppLayout：固定可折叠侧边栏、当前菜单高亮、动态页面标题、企业名称、
+  用户身份、小屏导航以及常驻 Doctrine 提示栏。
+- Doctrine 原文：
+  « Un signal n'est pas une garantie de gain — Potentiels = bornes maximales, non cumulables. La décision reste humaine. »
+- Accueil：企业概览及常用页面快捷入口。
+- Profil entreprise：展示企业名称、规模、行业、营业额和员工数量。
+- Recommandations stratégiques：展示企业规模、战略重点、建议、理由、优先级和关联商业信号。
+- Plan d'action priorisé：展示行动排名、优先级、预期影响及实施难度，预留 Impact / Effort 矩阵。
+- 以下页面已接入路由，业务功能待开发：
+  Importation des données、Aperçu du résultat、Opportunités、Indicateurs ISC、
+  Rapports、Historique、Paramètres。
+
+三、本地运行与演示账户
+在 Windows PowerShell 中执行：
+  cd D:\Projet-PING\Interface
+  npm.cmd run dev
+
+默认登录地址：http://localhost:5173/connexion
+若端口变化，以 Vite 终端显示的地址为准。
+
+演示邮箱：demo@probita.test
+演示密码：Probita01
+用户身份：Analyste démo
+模拟企业：Atelier Horizon（PME）
+
+所有数据均为虚构。模拟认证仅供本地演示，不可用于生产环境。
+本版本未连接真实数据库或认证服务。企业规模、战略建议和行动优先级
+均由模拟数据提供，前端不进行企业分类、战略推荐或优先级计算。
+
+四、文件变更（相对于 Interface）
+修改：
+  index.html
+  package.json
+  package-lock.json
+  src/App.tsx
+  src/App.css
+  src/index.css
+
+新增：
+  src/components/Brand.tsx
+  src/layouts/AppLayout.tsx
+  src/pages/Login.tsx
+  src/pages/Login.module.css
+  src/pages/Content.tsx
+  src/routes/navigation.ts
+  src/services/auth.ts
+  src/services/api.ts
+  src/types/business.ts
+  src/mocks/account.ts
+  src/mocks/business.ts
+
+五、验证结果
+- npm.cmd run build：TypeScript 编译及 Vite 生产构建通过。
+- npm.cmd run lint：修复 5 处特殊空格后通过。
+- 模拟认证服务测试：正确密码登录、错误密码拒绝、退出清除会话均通过。
+- 本地登录页 HTTP 访问通过。尚未进行浏览器逐页交互及视觉验收。
+
+六、后续 FastAPI 接口建议（待与组员确认，尚未接入）
+  POST  /api/auth/login                 登录
+  POST  /api/auth/logout                退出登录
+  GET   /api/auth/me                    当前用户
+  GET   /api/company                    企业档案
+  PUT   /api/company                    更新企业档案
+  POST  /api/import                     上传商业数据
+  GET   /api/commerce/results           商业分析结果
+  GET   /api/commerce/opportunities     商业机会
+  GET   /api/strategy/isc               ISC 指标
+  GET   /api/strategy/recommendations   战略建议
+  GET   /api/strategy/actions           优先行动计划
+  GET   /api/reports                    报告列表
+  GET   /api/reports/{id}/pdf           下载 PDF 报告
+  GET   /api/history                    历史记录
