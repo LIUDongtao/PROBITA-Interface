@@ -85,3 +85,26 @@ react-router-dom 和 lucide-react，分别用于页面路由和图标。
   GET   /api/reports                    报告列表
   GET   /api/reports/{id}/pdf           下载 PDF 报告
   GET   /api/history                    历史记录
+
+V0.2
+====
+
+一、Commerce
+- 导入页支持选择、拖放和移除单个 .xlsx 文件，提供基于引擎格式的空白
+  Excel 模板。引擎虽有独立的 CSV 读取函数，但主分析入口未接入 CSV。
+- 演示模式提供五个独立测试报告。报告直接由老师提供的 Python 引擎和
+  合成测试工作簿生成。演示日期范围取有效发票行的最早和最晚日期。
+- 总览提供质量、排除记录、信号筛选和排序、按规则计数和两类 CSV 导出。
+  CSV 保留引擎的列顺序、分号分隔符和 UTF-8 BOM。
+- 机会详情展示原始信号及发票引用，PDF 通过浏览器打印对话框保存。
+  报告和反馈保存在页面内存中，刷新或退出登录后清除。
+
+二、后端接入
+- 通过 Vite 环境变量 VITE_COMMERCE_ANALYSIS_URL 配置分析端点。未配置时，
+  用户可选择本地文件并查看元数据，实际上传按钮保持禁用。
+- 端点接收 POST multipart/form-data，文件字段名为 file，返回 JSON。
+  业务拒绝应以成功 HTTP 响应返回 rejet: true、fichier、motifs、dq: null
+  和 signaux: []。HTTP 失败走系统错误界面。
+- 成功报告使用 src/types/commerce.ts 中的字段和类型。可选 periode
+  使用 { debut, fin }，日期为 YYYY-MM-DD。引擎的 report、lines、produits、
+  clients 和 grille Python 对象无需返回。后端负责身份验证、权限和商业分析。

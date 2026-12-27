@@ -24,7 +24,7 @@ export default function AppLayout({ logout }: { logout: () => void }) {
     </aside>
     <header>
       <button aria-expanded={!compact} aria-label="Menu de navigation" onClick={()=>toggle(!compact)}><PanelLeft/></button>
-      <h1>{pages.find(p=>matchPath(p.path,pathname))?.label}</h1>
+      <h1>{matchPath('/opportunites/:runId/:position', pathname) ? 'Fiche opportunité' : pages.find(p=>matchPath(p.path,pathname))?.label}</h1>
       <div><Building2/>{api.dashboard().company.name}</div>
       <div><UserRound/>{demo.role}</div>
     </header>

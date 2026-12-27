@@ -7,7 +7,7 @@ export const groups = [
     { path: '/importation', label: 'Importation des données', icon: FileUp, hint: 'Charger et vérifier les fichiers commerciaux.' },
   ] },
   { title: 'Commerce', items: [
-    { path: '/resultat', label: 'Aperçu du résultat', icon: ChartColumn, hint: 'Examiner les résultats de l’analyse commerciale.' },
+    { path: '/resultat', label: 'Aperçu des résultats', icon: ChartColumn, hint: 'Examiner les résultats de l’analyse commerciale.' },
     { path: '/opportunites', label: 'Opportunités', icon: Target, hint: 'Explorer les signaux et les potentiels associés.' },
   ] },
   { title: 'Stratégie commerciale', items: [
