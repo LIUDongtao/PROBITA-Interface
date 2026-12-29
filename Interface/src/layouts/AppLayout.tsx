@@ -1,12 +1,13 @@
 ﻿import { useState } from 'react'
 import { NavLink, Outlet, useLocation, matchPath } from 'react-router-dom'
 import { Building2, Info, LogOut, PanelLeft, UserRound } from 'lucide-react'
+import { SyncHeader } from '../pages/Sync'
 import Brand from '../components/Brand'
 import { groups, pages } from '../routes/navigation'
 import { demo } from '../mocks/account'
 import { api } from '../services/api'
 
-export default function AppLayout({ logout }: { logout: () => void }) {
+export default function AppLayout({ logout, error }: { logout: () => void; error: string }) {
   const [compact, toggle] = useState(()=>window.innerWidth < 900)
   const { pathname } = useLocation()
   return <div className={compact?'shell compact':'shell'}>
@@ -25,10 +26,11 @@ export default function AppLayout({ logout }: { logout: () => void }) {
     <header>
       <button aria-expanded={!compact} aria-label="Menu de navigation" onClick={()=>toggle(!compact)}><PanelLeft/></button>
       <h1>{matchPath('/opportunites/:runId/:position', pathname) ? 'Fiche opportunité' : pages.find(p=>matchPath(p.path,pathname))?.label}</h1>
+      <SyncHeader/>
       <div><Building2/>{api.dashboard().company.name}</div>
-      <div><UserRound/>{demo.role}</div>
+      <div><UserRound/>{demo.role} · Démo</div>
     </header>
-    <main className="workspace"><Outlet/></main>
+    <main className="workspace">{error && <p role="alert" className="commerce-error">{error}</p>}<Outlet/></main>
     <footer className="doctrine"><Info/><span><b>Doctrine</b> Un signal n'est pas une garantie de gain — Potentiels = bornes maximales, non cumulables. La décision reste humaine.</span></footer>
   </div>
 }

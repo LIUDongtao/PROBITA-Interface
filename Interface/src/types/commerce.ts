@@ -11,11 +11,13 @@ export interface CommerceSignal {
   hypotheses?: string[]
   impact?: string
   effort?: string
+  avis?: string
   statut?: string
   historique?: string[]
 }
 
 interface BaseReport {
+  analysis_id?: string
   fichier: string
   motifs: string[]
 }

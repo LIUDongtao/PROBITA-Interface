@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { refresh } from '../services/sync'
+import { saveReview } from '../services/commerce'
 import { Link, useParams } from 'react-router-dom'
 import { Printer } from 'lucide-react'
 import type { CommerceRun } from '../types/commerce'
@@ -6,7 +9,8 @@ import { money, ruleName, score } from './commerceLabels'
 
 export type Feedback = 'Pertinent' | 'Peu pertinent'
 
-export default function CommerceOpportunity({ run, feedback, onFeedback }: {
+export default function CommerceOpportunity({ run, feedback, onFeedback, onRun }: {
+  onRun: (run: CommerceRun) => void
   run: CommerceRun | null
   feedback: Record<string, Feedback>
   onFeedback: (key: string, value: Feedback) => void
@@ -68,10 +72,12 @@ export default function CommerceOpportunity({ run, feedback, onFeedback }: {
       </article>
       <article className="card">
         <h3>Historique</h3>
-        {signal.historique?.length ? <ul>{signal.historique.map((item, i) => <li key={i}>{item}</li>)}</ul> : <p>En attente d’intégration</p>}
+        {signal.historique?.length ? <ul>{signal.historique.map((item, i) => <li key={i}>{item}</li>)}</ul> : <p>Aucune modification enregistrée</p>}
       </article>
     </div>
-    <article className="card commerce-no-print">
+    {run.mode === 'fichier' && signal.id
+      ? <Review key={signal.id} id={run.id} sid={signal.id} status={signal.statut} opinion={signal.avis} onRun={onRun}/>
+      : <article className="card commerce-no-print">
       <h3>Avis sur le signal</h3>
       <p>Votre avis est conservé pendant cette session de navigation.</p>
       <div className="commerce-controls">
@@ -79,6 +85,43 @@ export default function CommerceOpportunity({ run, feedback, onFeedback }: {
           aria-pressed={feedback[position] === value} onClick={() => onFeedback(position, value)}>{value}</button>)}
       </div>
       <p role="status">{feedback[position] ? 'Avis enregistré pour cette session · ' + feedback[position] : 'Aucun avis renseigné.'}</p>
-    </article>
+    </article>}
   </section>
+}
+
+function Review({ id, sid, status, opinion, onRun }: {
+  id: string; sid: string; status?: string; opinion?: string; onRun: (run: CommerceRun) => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  return <form className="card commerce-no-print" onChange={() => setMessage('')} onSubmit={async event => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setBusy(true)
+    setMessage('')
+    try {
+      const updated = await saveReview(id, sid, String(form.get('status')), String(form.get('opinion')))
+      if (sessionStorage.getItem('commerce.id') === id) onRun(updated)
+      void refresh()
+      setMessage('Suivi enregistré.')
+    } catch (e) {
+      setMessage((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }}>
+    <h3>Suivi de l’opportunité</h3>
+    <p>Le suivi est partagé entre les versions de la même clé commerciale.</p>
+    <div className="commerce-controls">
+      <label>Statut<select name="status" required disabled={busy} defaultValue={status ?? ''}>
+        <option value="" disabled>Choisir</option>
+        {['À traiter', 'En cours', 'Traitée', 'Écartée'].map(x => <option key={x}>{x}</option>)}
+      </select></label>
+      <label>Avis<select name="opinion" defaultValue={opinion ?? ''} disabled={busy}>
+        <option value="" disabled>Sans avis</option><option>Pertinent</option><option>Peu pertinent</option>
+      </select></label>
+      <button className="commerce-button" disabled={busy}>Enregistrer</button>
+    </div>
+    <p role="status">{message}</p>
+  </form>
 }

@@ -1,0 +1,317 @@
+﻿PROBITA — Module Commerce & Stratégie Commerciale
+ESIGELEC · PING 31bis · Groupe 2
+Interface 更新日志
+
+V0.1 | 2026-12-27
+=================
+
+一、版本概述
+完成 React + TypeScript + Vite 前端基础框架。界面使用法语，新增
+react-router-dom 和 lucide-react，分别用于页面路由和图标。
+
+二、功能与页面
+- Connexion：品牌标识、密码显示与隐藏、表单验证、法语错误提示和演示账户说明。
+- 模拟认证：未登录时跳转至登录页，登录后进入首页。sessionStorage 保存登录状态，
+  刷新页面后仍有效。点击 Déconnexion 清除状态并返回登录页。
+- AppLayout：固定可折叠侧边栏、当前菜单高亮、动态页面标题、企业名称、
+  用户身份、小屏导航以及常驻 Doctrine 提示栏。
+- Doctrine 原文：
+  « Un signal n'est pas une garantie de gain — Potentiels = bornes maximales, non cumulables. La décision reste humaine. »
+- Accueil：企业概览及常用页面快捷入口。
+- Profil entreprise：展示企业名称、规模、行业、营业额和员工数量。
+- Recommandations stratégiques：展示企业规模、战略重点、建议、理由、优先级和关联商业信号。
+- Plan d'action priorisé：展示行动排名、优先级、预期影响及实施难度，预留 Impact / Effort 矩阵。
+- 以下页面已接入路由，业务功能待开发：
+  Importation des données、Aperçu du résultat、Opportunités、Indicateurs ISC、
+  Rapports、Historique、Paramètres。
+
+三、本地运行与演示账户
+在 Windows PowerShell 中执行：
+  cd D:\Projet-PING\Interface
+  npm.cmd run dev
+
+默认登录地址：http://localhost:5173/connexion
+若端口变化，以 Vite 终端显示的地址为准。
+
+演示邮箱：demo@probita.test
+演示密码：Probita01
+用户身份：Analyste démo
+模拟企业：Atelier Horizon（PME）
+
+所有数据均为虚构。模拟认证仅供本地演示，不可用于生产环境。
+本版本未连接真实数据库或认证服务。企业规模、战略建议和行动优先级
+均由模拟数据提供，前端不进行企业分类、战略推荐或优先级计算。
+
+四、文件变更（相对于 Interface）
+修改：
+  index.html
+  package.json
+  package-lock.json
+  src/App.tsx
+  src/App.css
+  src/index.css
+
+新增：
+  src/components/Brand.tsx
+  src/layouts/AppLayout.tsx
+  src/pages/Login.tsx
+  src/pages/Login.module.css
+  src/pages/Content.tsx
+  src/routes/navigation.ts
+  src/services/auth.ts
+  src/services/api.ts
+  src/types/business.ts
+  src/mocks/account.ts
+  src/mocks/business.ts
+
+五、验证结果
+- npm.cmd run build：TypeScript 编译及 Vite 生产构建通过。
+- npm.cmd run lint：修复 5 处特殊空格后通过。
+- 模拟认证服务测试：正确密码登录、错误密码拒绝、退出清除会话均通过。
+- 本地登录页 HTTP 访问通过。尚未进行浏览器逐页交互及视觉验收。
+
+六、后续 FastAPI 接口建议（待与组员确认，尚未接入）
+  POST  /api/auth/login                 登录
+  POST  /api/auth/logout                退出登录
+  GET   /api/auth/me                    当前用户
+  GET   /api/company                    企业档案
+  PUT   /api/company                    更新企业档案
+  POST  /api/import                     上传商业数据
+  GET   /api/commerce/results           商业分析结果
+  GET   /api/commerce/opportunities     商业机会
+  GET   /api/strategy/isc               ISC 指标
+  GET   /api/strategy/recommendations   战略建议
+  GET   /api/strategy/actions           优先行动计划
+  GET   /api/reports                    报告列表
+  GET   /api/reports/{id}/pdf           下载 PDF 报告
+  GET   /api/history                    历史记录
+
+V0.2
+====
+
+一、Commerce
+- 导入页支持选择、拖放和移除单个 .xlsx 文件，提供基于引擎格式的空白
+  Excel 模板。引擎虽有独立的 CSV 读取函数，但主分析入口未接入 CSV。
+- 演示模式提供五个独立测试报告。报告直接由老师提供的 Python 引擎和
+  合成测试工作簿生成。演示日期范围取有效发票行的最早和最晚日期。
+- 总览提供质量、排除记录、信号筛选和排序、按规则计数和两类 CSV 导出。
+  CSV 保留引擎的列顺序、分号分隔符和 UTF-8 BOM。
+- 机会详情展示原始信号及发票引用，PDF 通过浏览器打印对话框保存。
+  报告和反馈保存在页面内存中，刷新或退出登录后清除。
+
+二、后端接入
+- 通过 Vite 环境变量 VITE_COMMERCE_ANALYSIS_URL 配置分析端点。未配置时，
+  用户可选择本地文件并查看元数据，实际上传按钮保持禁用。
+- 端点接收 POST multipart/form-data，文件字段名为 file，返回 JSON。
+  业务拒绝应以成功 HTTP 响应返回 rejet: true、fichier、motifs、dq: null
+  和 signaux: []。HTTP 失败走系统错误界面。
+- 成功报告使用 src/types/commerce.ts 中的字段和类型。可选 periode
+  使用 { debut, fin }，日期为 YYYY-MM-DD。引擎的 report、lines、produits、
+  clients 和 grille Python 对象无需返回。后端负责身份验证、权限和商业分析。
+
+============================================================
+V0.3 · 2026-12-30 · PostgreSQL、FastAPI 与 Commerce 本地集成
+============================================================
+
+一、目录和文件
+D:\Projet-PING\Interface 保留原有 React、TypeScript、Vite 和导航。
+修改 README.md、更新日志.txt、src/App.tsx、src/layouts/AppLayout.tsx、
+src/types/commerce.ts、src/services/commerce.ts、src/pages 下的
+CommerceImport.tsx、CommerceResults.tsx、CommerceOpportunity.tsx。
+新增 src/pages/CommerceHistory.tsx。public/commerce 保留五份演示和模板。
+
+D:\Projet-PING\Backend 为组员 module-commerce-v2 的独立工作副本。
+复制 database/*.sql、jeux_test/*.xlsx、probita_commerce/*.py、
+main.py、test_recette.py、test_repository.py、docker-compose.yml、
+.env.example、.gitignore、requirements.txt、README.md、README_DB.md。
+仅调整副本的依赖、忽略规则和说明。新增 api.py、local_db.py、
+check_api.py、check_ui.py、API.md。未复制原 .env、.git、.venv 或缓存。
+独立生成 .venv、.env 和 .local（含 PostgreSQL 程序及 probita 数据目录）。
+以上三个本机路径均忽略，不可上传。未改组员源目录、原引擎、SQL 或 Git 配置。
+
+二、数据库和安全
+组员配置为 Neon 共享云库，Compose 另提供 PostgreSQL 16 和 pgAdmin。
+本次未连接或修改 Neon。仅根据提供的 SQL 和独立实例核对结构。
+本地 PostgreSQL 16.16 仅监听 127.0.0.1:55432，库名 probita。
+Python 通过 .env 的 DB_MODE=local、POSTGRES_HOST、POSTGRES_PORT、
+POSTGRES_DB、PROBITA_API_PASSWORD 连接。API 使用 probita_api，
+事务内切换 probita_backend 并设置 app.tenant_id。14 表强制 RLS。
+LOCAL_TENANT_ID 和 LOCAL_USER_ID 来自本机 seed 测试账号。
+React 登录仅供演示，所有本机调用共用测试身份。禁止对外开放或使用企业数据。
+
+tenants、users、sales_assignments 管理租户、权限和客户分配。
+import_batches 保存文件摘要、原始 JSON、质量、行数和发布序号。
+products、customers、price_grids、invoice_lines 用 tenant_id 和 batch_id
+关联批次，按 SKU、客户、合同生效日或来源与发票行键管理版本。
+analysis_runs 记录输入清单、快照序号、参数、引擎指纹、质量和置信度。
+signals、indicators、strategies 通过租户和分析 ID 关联，信号保留
+来源行 ID、金额、置信度和详情。status_history 和 audit_logs 只追加。
+索引覆盖租户业务键、发票日期、批次摘要、分析顺序、规则和状态时间。
+完整字段、复合外键、索引、触发器和授权见 database 下四个 SQL 文件。
+
+三、功能与接口
+原项目仅有 CLI 和 Repository。复用 import_file、history、get_analysis
+和 SR001 至 SR016。上传显示不定进度条，不虚构百分比。真实分析和
+Mode démonstration 独立，服务失败显示法语错误。显示 DQ、有效行、
+排除行与原因、信号、发票、非可分析项。CSV、模板和 PDF 保留。
+同键内容改变时 HTTP 409，用户确认后追加新版本。历史最多返回 500 条。
+会话仅记住真实报告 ID，刷新重读。退出后可通过历史重新打开。
+状态和反馈按租户及 business_key 跨版本共享，反馈写入 comment。
+
+服务 http://127.0.0.1:8000，交互文档 /docs，详见 Backend/API.md。
+GET /health、/health/db 分别检查服务和数据库。
+POST /commerce/analyses 接收 multipart 字段 file，限 .xlsx 15 MiB。
+GET 同路径查询历史，追加 /{aid} 获取报告，再追加 /opportunites/{sid}
+使用 GET 读详情、POST 保存状态及反馈。业务拒绝返回 HTTP 200 和
+rejet=true，系统错误使用非成功状态码。VITE_COMMERCE_ANALYSIS_URL
+默认指向上述分析集合，不存数据库凭据。
+
+四、启动（PowerShell，两个终端）
+在 D:\Projet-PING\Backend 执行。仅在数据库停止时执行第一行。
+.\.venv\Scripts\python.exe local_db.py start
+.\.venv\Scripts\python.exe test_repository.py --api
+.\.venv\Scripts\python.exe -m uvicorn api:app --host 127.0.0.1 --port 8000
+在 D:\Projet-PING\Interface 执行
+npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
+打开 http://127.0.0.1:5173。关闭服务用 Ctrl+C，数据库停止命令为
+.\.venv\Scripts\python.exe local_db.py stop。全新安装见 Backend/API.md。
+
+五、测试结果
+test_recette.py 五组通过。test_repository.py --api 及原事务回滚测试通过，
+覆盖角色权限、RLS 跨租户读写、版本、历史、CSV 和原有战略存储测试。
+check_api.py 五份文件真实 multipart 上传，逐项核对原 engine.run_file
+的质量、信号、金额、置信度、发票及排除原因。结果如下。
+数据集      DQ       信号数
+Jeu 1       100%     28
+Jeu 2       99.1%    28
+Jeu 3       81.7%    14
+Jeu 4       57.4%    15
+Jeu 5       无       0，缺 customer_id、unit_price_net，R-ENT-1 拒绝。
+无期间的拒绝只写审计，不生成历史报告。数据库不可用测试返回 503。
+Chrome 自动测试 check_ui.py 验证上传、拒绝、结果、详情、刷新后状态和
+反馈、历史重开、模板、两类 CSV、打印入口及 PDF 渲染、断网提示和五份演示。
+重启 PostgreSQL 后历史与报告仍可读取。本机保留合成测试版本和测试反馈。
+npm.cmd run build 和 npm.cmd run lint 通过。
+
+六、边界及后续
+未实现真实身份认证、共享库联调、Electron 封装和完整战略报告。
+CSV 导入只支持部分销售输入，前端暂不开放。组员引擎的固定日期窗口
+及分析规则均保持原样。状态词表为本地选择，待组内确认。
+未来由服务端验证身份并按 Commerce analysis_id 获取输入清单，调用
+组员战略模型，再接 Repository.save_strategies / get_strategies。
+本版不计算 ISC、ST、S-STRAT、企业适配、优先级、Impact / Effort 或 AI 建议。
+现有战略页面继续标明演示，未提供的字段显示 Non renseigné。
+Un signal n'est pas une garantie de gain — Potentiels = bornes maximales, non cumulables. La décision reste humaine.
+
+============================================================
+V0.4 — Architecture hybride PostgreSQL et synchronisation des données
+2026-12-30 · 本地优先与 PostgreSQL 模拟云端
+============================================================
+
+一、范围与备份
+基于 V0.3 增量开发。修改前在 Backend/.local/v03-backup 下保留
+Interface.zip 和 Backend.zip 源码恢复包，不含凭据和数据库数据。
+保留原 14 表与历史，未改组员源目录、Commerce 规则、战略模型或 Git 配置。
+Backend 新增 sync_service.py、sandbox_db.py、inspect_neon.py、
+database/outbox.sql、database/receipts.sql、check_sync.py 和 SYNC.md。
+修改 api.py、local_db.py、check_ui.py、README.md、README_DB.md、
+API.md 及仅本机使用的 .env。模拟实例和配置保存在忽略目录 .local。
+Interface 新增 src/services/sync.ts、src/pages/Sync.tsx 和 Sync.css。
+修改 src/App.tsx、src/layouts/AppLayout.tsx、src/services/commerce.ts、
+src/pages 下的 CommerceImport、CommerceResults、CommerceOpportunity、
+CommerceHistory，以及 README.md、本日志。
+
+二、数据库和同步机制
+本地源库为 127.0.0.1:55432，独立模拟云端为 127.0.0.1:55433。
+两套均为本机 PostgreSQL 16.16、probita 数据库，不具备异地容灾能力。
+源端使用 Backend/.env 的 DB_MODE=local、SYNC_MODE=mock。未设置
+SYNC_MODE 或指定 off 时关闭发送。目标独立使用 .local/mock.env。
+两套配置仅供 Python 使用。严禁上传 .env、.local、.venv。
+本机迁移已完成。源库新增 sync_outbox、sync_attempts，模拟端新增
+sync_receipts。三个表均强制租户 RLS，使用 sandbox_db.py 在同一事务
+建表、授权并配置策略。不要单独执行 SQL 片段。新装和回退见 SYNC.md。
+
+FastAPI 调用原 Repository，分析发布或反馈和 Outbox 同事务提交。
+队列保留 UUID、分析 ID、反馈 ID、尝试次数、下次时间和结果。
+后台每 5 秒按序处理最多 25 项，失败从 5 秒退避至 300 秒。
+本地分析不等待目标连接。FastAPI 关闭期间任务保留，重启继续。
+仅允许 jeux_test 原文件摘要进入队列，静态演示、拒绝及其他文件不发送。
+首次将 V0.3 已知合成报告和反馈登记到模拟队列，没有发送到 Neon。
+按目标回执与本地前序事件比较版本。目标通过原 Repository 重放合成
+文件，复用产品、客户、价格、发票的版本管理，在目标重建快照和外键。
+校验原始数据、质量、参数、引擎版本、有序行摘要、信号、金额及来源。
+反馈按 business_key 追加并校验，依赖父报告回执。审计各库自行记录。
+目标业务和回执同事务提交，之后才更新本地状态。中途退出可安全重试。
+无法确认的独立版本或内容差异暂停队列，保留双方数据，需人工核查。
+当前仅支持单一逻辑来源和专用测试租户，不支持多设备双向合并。
+
+三、接口和法语界面
+GET /health/local、/health/cloud 分别检查本地和模拟目标连接。
+GET /sync/status 返回当前计数、最近成功时间、最近历史错误及
+reports[analysis_id]。GET /sync/history 返回最近 100 次尝试。
+POST /sync/run 手动执行，追加 ?retry=true 重试失败任务。
+local_saved 表示本地已提交，cloud_saved 表示报告已获目标提交确认。
+state 还考虑关联反馈。local 仅本机，pending 待处理，failed 未确认，
+conflict 冲突，synced 已确认。连接正常不代表已保存。
+顶部显示两库和同步状态。结果、机会详情、导入和历史展示独立存储状态。
+设置页提供手动同步、刷新、失败重试和详情。断网可继续本地导入。
+本地保存错误明确提示尚未可靠保存。演示模式不展示真实保存状态。
+
+四、启动
+本机已经迁移。重启电脑后在 Backend 目录仅启动尚未运行的实例。
+.\.venv\Scripts\python.exe local_db.py start
+.\.venv\Scripts\python.exe sandbox_db.py start
+.\.venv\Scripts\python.exe -m uvicorn api:app --host 127.0.0.1 --port 8000
+另一个终端在 Interface 目录执行
+npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
+打开 http://127.0.0.1:5173。关闭应用后可分别使用上述数据库脚本的
+stop 命令。模拟目标可停止以验证离线使用。勿重复执行 init。
+
+五、测试
+原 test_recette.py、test_repository.py --api、test_repository.py、
+check_api.py 均通过。五份样本 DQ 和信号数与 V0.3 保持一致。
+依次为 100% / 28、99.1% / 28、81.7% / 14、57.4% / 15、拒绝 / 0。
+check_sync.py 覆盖正常双库、模拟云端停机、本地保存、恢复自动重试、
+报告及反馈远端提交后进程退出、幂等重放、目标写入回滚、手动重试、
+本地写入失败与 Outbox 原子回滚、独立版本冲突、跨租户隔离、
+本机停机时目标独立检查及重启持久性。冲突注入使用回滚事务。
+Chrome check_ui.py 验证状态栏、设置页、历史存储、模拟保存失败、
+演示隔离、真实上传、反馈刷新、模板、CSV 和 PDF。build、lint 通过。
+交付检查时有 13 份合成报告、27 个已确认事件和 27 条目标回执。
+待处理、当前失败和冲突均为 0。故障注入记录保留在历史中。
+
+六、Neon 与未完成项
+使用组员技术账号通过 TLS verify-full 和通道绑定只读核对 Neon 18.7
+系统目录，未设置租户，未读取企业业务数据，未做任何共享库写入或迁移。
+14 张业务表均强制 RLS，197 个字段、14 个策略、38 个索引和 12 个
+触发器定义匹配。90 个本地约束都存在，云端额外 126 个为 NOT NULL。
+仅验证目录和技术连接，未验证实际租户写权限。
+共享 Neon 同步尚未启用。未来须先确认真实认证、租户授权、独立测试分支、
+回执迁移及写入测试方案，详见 Backend/SYNC.md。不得直接切换 mock 到 Neon。
+演示登录不构成认证。云端恢复至本地暂不开放，未来必须验证身份、租户、
+数据访问权限和清单。身份、权限、分配及审计不直接跨库复制。
+未来战略模型由组员提供，按 Commerce 父回执和目标行映射扩展
+indicators、ST、strategies 子事件。本次未修改任何战略计算。
+Un signal n'est pas une garantie de gain — Potentiels = bornes maximales, non cumulables. La décision reste humaine.
+
+七、V0.4 手动验收与发布准备（2026-12-30）
+用户已验证前端启动、顶部数据库状态和历史报告重开。停止模拟云端后，
+Base cloud 显示 Indisponible，本地仍可保存机会状态和评价，界面显示
+En attente。恢复模拟实例后同步恢复正常。以上不代表真实 Neon 同步。
+
+界面待优化：历史表格列宽分配不合理，日期、时间和文件名换行过多，
+Qualité、Rapport 表头与 Ouvrir 按钮出现断行，窄窗口布局需要调整。
+启动待优化：重复启动 PostgreSQL 可能失败，后端端口可能已占用，
+终端目录错误时找不到 Python 虚拟环境，目前缺少统一启动脚本。
+本次仅记录问题，未提前开发 V0.5。
+
+发布准备：整理中文 README、数据库说明、配置占位符和忽略规则。
+复跑前端 build、ESLint、五组合成数据验收、只读连接与 RLS 检查，
+检查接口定义和状态读取。保留业务历史，不重跑会写入或停库的故障测试。
+目标为个人 PROBITA-Interface 仓库 main，沿用 V0.1、V0.2 提交历史。
+公开交付须核实组员代码和合成数据许可，排除凭据、数据库、缓存、
+依赖和备份。最终提交及推送状态以 Git 记录和远端分支核验为准。
+经用户确认，将仓库根目录从 Interface 提升到 Projet-PING，同仓管理
+Interface 和 Backend，保留原远端和提交历史。已确认组员代码、SQL 和
+五份合成工作簿的公开许可。仅清理工作副本 Repository 查询的行尾空格，
+未改规则或查询逻辑。文件参与引擎版本指纹，首次重传可能产生新版本。

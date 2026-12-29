@@ -1,7 +1,7 @@
 import type { CommerceReport, CommerceRun, CommerceSource } from '../types/commerce'
 
 export const commerceAssets = import.meta.env.BASE_URL + 'commerce/'
-export const commerceEndpoint = import.meta.env.VITE_COMMERCE_ANALYSIS_URL?.trim()
+export const commerceEndpoint = import.meta.env.VITE_COMMERCE_ANALYSIS_URL?.trim() || 'http://127.0.0.1:8000/commerce/analyses'
 export const datasets = [
   { key: 'jeu_1_modele', label: 'Jeu 1 · Modèle' },
   { key: 'jeu_2_bon', label: 'Jeu 2 · Bonne qualité' },
@@ -46,20 +46,72 @@ function isReport(value: unknown): value is CommerceReport {
       && String(value.periode.debut) <= String(value.periode.fin)))
 }
 
-export async function analyzeCommerce(source: CommerceSource, signal: AbortSignal): Promise<CommerceRun> {
+export async function analyzeCommerce(source: CommerceSource, signal: AbortSignal, approve = false): Promise<CommerceRun> {
   let response: Response
   if (source.type === 'demonstration') {
     if (!datasets.some(dataset => dataset.key === source.key)) throw new Error('Jeu de test inconnu.')
     response = await fetch(commerceAssets + source.key + '.json', { signal })
   } else {
-    if (!commerceEndpoint) throw new Error('Le service d’analyse est en attente d’intégration.')
     const body = new FormData()
     body.append('file', source.file)
-    response = await fetch(commerceEndpoint, { method: 'POST', body, signal })
+    if (approve) body.append('approve_changes', 'true')
+    response = await request('', { method: 'POST', body, signal })
   }
   if (!response.ok) throw new Error('Le rapport est indisponible. Réessayez.')
+  return decode(response, source.type)
+}
+
+async function decode(response: Response, mode: CommerceRun['mode']): Promise<CommerceRun> {
   const report: unknown = await response.json().catch(() => null)
   if (!isReport(report)) throw new Error('Le rapport reçu ne respecte pas le format attendu.')
   const id = Array.from(crypto.getRandomValues(new Uint32Array(2)), part => part.toString(36)).join('-')
-  return { id, mode: source.type, report }
+  if (mode === 'fichier' && !report.rejet) {
+    if (typeof report.analysis_id !== 'string' || !/^[1-9]\d*$/.test(report.analysis_id)) throw new Error('Identifiant d’analyse invalide.')
+    return { id: report.analysis_id, mode, report }
+  }
+  return { id, mode, report }
+}
+
+export class VersionConflict extends Error {}
+
+async function request(path: string, init?: RequestInit) {
+  const response = await fetch(commerceEndpoint + path, init).catch(() => {
+    throw new Error('Service Commerce inaccessible. Vérifiez que le serveur Python est démarré. Stockage local non confirmé.')
+  })
+  if (!response.ok) {
+    const error = await response.json().catch(() => null)
+    if (init?.method === 'POST' && response.status >= 500) {
+      throw new Error("Stockage local : échec de l’enregistrement. La sauvegarde n’est pas confirmée. " +
+        (typeof error?.detail === 'string' ? error.detail : 'Vérifiez l’historique avant de réessayer.'))
+    }
+    if (response.status === 409) throw new VersionConflict(error?.detail)
+    throw new Error(typeof error?.detail === 'string' ? error.detail : 'Requête Commerce refusée.')
+  }
+  return response
+}
+
+export interface HistoryRow {
+  batch_id: string
+  analysis_id: string | null
+  fichier: string
+  created_at: string
+  dq: number | null
+  status: string
+}
+
+export async function historyRows(): Promise<HistoryRow[]> {
+  const rows = await (await request('')).json()
+  if (!Array.isArray(rows)) throw new Error('Historique invalide.')
+  return rows
+}
+
+export async function readRun(id: string) {
+  return decode(await request('/' + encodeURIComponent(id)), 'fichier')
+}
+
+export async function saveReview(id: string, sid: string, statut: string, avis: string) {
+  return decode(await request(`/${id}/opportunites/${sid}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ statut, avis: avis || null }),
+  }), 'fichier')
 }

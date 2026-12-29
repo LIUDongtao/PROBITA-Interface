@@ -1,3 +1,4 @@
+import { Storage } from './Sync'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { exportCommerceCsv } from '../services/commerceExport'
@@ -6,9 +7,10 @@ import type { CommerceReport, CommerceRun } from '../types/commerce'
 import { date, money, number, ruleName, score } from './commerceLabels'
 
 export function CommerceOrigin({ run }: { run: CommerceRun }) {
-  return <p className="commerce-origin">{run.mode === 'demonstration'
+  return <><p className="commerce-origin">{run.mode === 'demonstration'
     ? 'Mode démonstration · Jeu de recette synthétique'
-    : 'Rapport du service d’analyse · Fichier importé'}</p>
+    : 'Analyse réelle · Fichier importé'}</p>
+    {run.mode === 'fichier' && !run.report.rejet && <Storage id={run.id}/>}</>
 }
 
 export function QualitySummary({ report }: { report: CommerceReport }) {

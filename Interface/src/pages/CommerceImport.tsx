@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Download, FileSpreadsheet, Upload } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { analyzeCommerce, commerceAssets, commerceEndpoint, datasets } from '../services/commerce'
+import { analyzeCommerce, commerceAssets, VersionConflict, datasets } from '../services/commerce'
 import type { CommerceRun, CommerceSource } from '../types/commerce'
 import { CommerceOrigin, QualitySummary } from './CommerceResults'
 
@@ -13,6 +13,7 @@ export default function CommerceImport({ run, onRun }: { run: CommerceRun | null
   const [drop, setDrop] = useState(false)
   const [fileError, setFileError] = useState('')
   const [analysisError, setAnalysisError] = useState('')
+  const [conflict, setConflict] = useState(false)
   const [busy, setBusy] = useState<CommerceSource['type'] | null>(null)
   const [showReport, setShowReport] = useState(true)
   const input = useRef<HTMLInputElement>(null)
@@ -21,6 +22,7 @@ export default function CommerceImport({ run, onRun }: { run: CommerceRun | null
 
   function choose(candidate: File | null) {
     setShowReport(false)
+    setConflict(false)
     setAnalysisError('')
     if (!candidate) {
       setFile(null)
@@ -37,21 +39,23 @@ export default function CommerceImport({ run, onRun }: { run: CommerceRun | null
     if (input.current) input.current.value = ''
   }
 
-  async function submit(source: CommerceSource) {
+  async function submit(source: CommerceSource, approve = false) {
     if (pending.current) return
     const request = new AbortController()
     pending.current = request
     setBusy(source.type)
+    setConflict(false)
     setAnalysisError('')
     setShowReport(false)
     try {
-      const result = await analyzeCommerce(source, request.signal)
+      const result = await analyzeCommerce(source, request.signal, approve)
       if (!request.signal.aborted) {
         onRun(result)
         setShowReport(true)
       }
     } catch (error) {
       if (!request.signal.aborted) {
+        setConflict(error instanceof VersionConflict)
         setAnalysisError(error instanceof Error && error.name !== 'TypeError'
           ? error.message : 'Impossible de joindre le service. Réessayez.')
       }
@@ -66,7 +70,8 @@ export default function CommerceImport({ run, onRun }: { run: CommerceRun | null
     <h2>Importation des données</h2>
     <div className="commerce-split">
       <article className="card">
-        <h3>Classeur de ventes</h3>
+        <h3>Analyse réelle · Classeur de ventes</h3>
+        <p>Utilisez uniquement les cinq classeurs de recette synthétiques · 15 Mo maximum</p>
         <div className={drop ? 'commerce-drop dragging' : 'commerce-drop'}
           onDragOver={event => { event.preventDefault(); if (!busy) setDrop(true) }}
           onDragLeave={() => setDrop(false)}
@@ -95,8 +100,7 @@ export default function CommerceImport({ run, onRun }: { run: CommerceRun | null
           <button className="commerce-button secondary" disabled={!!busy} onClick={() => choose(null)}>Retirer</button>
         </div>}
         <p role="status">{file ? 'Importation · Fichier sélectionné' : 'Importation · Aucun fichier sélectionné'}</p>
-        {!commerceEndpoint && <p>Analyse de fichiers locaux en attente d’intégration.</p>}
-        <button className="commerce-button" disabled={!file || !!busy || !commerceEndpoint}
+        <button className="commerce-button" disabled={!file || !!busy}
           onClick={() => { if (file) void submit({ type: 'fichier', file }) }}>Importer et analyser</button>
       </article>
       <article className="card">
@@ -118,6 +122,7 @@ export default function CommerceImport({ run, onRun }: { run: CommerceRun | null
       <div className="commerce-controls">
         <label>Jeu de test<select value={dataset} disabled={!!busy} onChange={event => {
           setDataset(event.target.value)
+          setConflict(false)
           setAnalysisError('')
           setShowReport(false)
         }}>
@@ -128,12 +133,16 @@ export default function CommerceImport({ run, onRun }: { run: CommerceRun | null
           onClick={() => void submit({ type: 'demonstration', key: dataset })}>Charger le rapport de démonstration</button>
       </div>
     </article>
-    {busy && <p role="status">{busy === 'fichier' ? 'Importation et analyse en cours…' : 'Chargement du rapport de démonstration…'}</p>}
+    {conflict && file && <article className="card">
+      <p>Les anciennes versions resteront consultables. Créer une nouvelle version pour les clés modifiées de ce classeur ?</p>
+      <button className="commerce-button" onClick={() => void submit({ type: 'fichier', file }, true)}>Confirmer la nouvelle version</button>
+    </article>}
+    {busy && <p role="status"><progress aria-label="Traitement en cours"/> {busy === 'fichier' ? 'Importation et analyse en cours…' : 'Chargement du rapport de démonstration…'}</p>}
     {analysisError && <p className="commerce-error" role="alert">{analysisError}</p>}
     {showReport && run && <article className="card">
       <CommerceOrigin run={run}/>
       <h3>{run.report.fichier}</h3>
-      <p role="status">{run.report.rejet ? 'Importation refusée · Analyse indisponible' : 'Rapport disponible'}</p>
+      <p role="status">{run.report.rejet ? 'Importation refusée · Analyse indisponible' : run.mode === 'fichier' ? 'Analyse terminée · Rapport enregistré' : 'Rapport disponible'}</p>
       <QualitySummary report={run.report}/>
       {!run.report.rejet && <Link className="commerce-button" to="/resultat">Consulter les résultats</Link>}
     </article>}
