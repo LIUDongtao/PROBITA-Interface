@@ -1,19 +1,6 @@
-# V0.4 — deux clusters locaux isolés
+# Données Commerce V0.5
 
-Suivre [API.md](API.md) et [SYNC.md](SYNC.md) pour V0.4. Les notes Neon ci-dessous décrivent
-le projet partagé du groupe. Ne pas les appliquer au cluster local.
-
-# PROBITA · Commerce V2 — PostgreSQL sur Neon
-
-La base partagée `probita` est déjà prête. Utilisez uniquement des données fictives. L'accès nécessite une autorisation du groupe.
-
-## Configuration
-
-Garder DB_MODE=local pour V0.4. Les scripts locaux créent leurs propres
-paramètres. Ne jamais copier le fichier de configuration du groupe dans
-le projet. Le contrôle facultatif inspect_neon.py accepte le chemin d'un
-fichier externe autorisé. Il vérifie uniquement les catalogues en lecture
-seule. Voir [SYNC.md](SYNC.md) pour les prérequis et le résultat historique.
+Le schéma métier du groupe s’applique aux deux instances de recette. [SYNC.md](SYNC.md) décrit les tables complémentaires. La source possède aussi [les sessions locales](MIGRATION05.md). Les mots de passe et les profils ne sont pas répliqués. Garder DB_MODE=local. La configuration de la base partagée ne fait pas partie de cette recette.
 
 ## Tables métier
 

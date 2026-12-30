@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { refresh } from '../services/sync'
-import { saveReview } from '../services/commerce'
+import { readRun,saveReview } from '../services/commerce'
 import { Link, useParams } from 'react-router-dom'
 import { Printer } from 'lucide-react'
 import type { CommerceRun } from '../types/commerce'
@@ -30,7 +30,12 @@ export default function CommerceOpportunity({ run, feedback, onFeedback, onRun }
   return <section className="commerce commerce-opportunity">
     <div className="commerce-controls commerce-no-print">
       <Link className="commerce-link" to="/opportunites">← Toutes les opportunités</Link>
-      <button className="commerce-button secondary" onClick={() => window.print()} title="Imprimer ou enregistrer au format PDF">
+      <button className="commerce-button secondary" onClick={async () => {
+        try {
+          if(run.mode==='fichier') await readRun(run.id)
+          window.print()
+        } catch {window.alert('Impression indisponible. Vérifiez vos droits.')}
+      }} title="Imprimer ou enregistrer au format PDF">
         <Printer aria-hidden="true"/> Exporter en PDF
       </button>
     </div>
@@ -72,6 +77,7 @@ export default function CommerceOpportunity({ run, feedback, onFeedback, onRun }
       </article>
       <article className="card">
         <h3>Historique</h3>
+        {signal.historique?.length && <p>Dernière modification · {signal.historique.at(-1)}</p>}
         {signal.historique?.length ? <ul>{signal.historique.map((item, i) => <li key={i}>{item}</li>)}</ul> : <p>Aucune modification enregistrée</p>}
       </article>
     </div>
@@ -94,7 +100,7 @@ function Review({ id, sid, status, opinion, onRun }: {
 }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  return <form className="card commerce-no-print" onChange={() => setMessage('')} onSubmit={async event => {
+  return <form className="card commerce-no-print" onChange={() => setMessage('Modifications non enregistrées.')} onSubmit={async event => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     setBusy(true)
@@ -120,7 +126,7 @@ function Review({ id, sid, status, opinion, onRun }: {
       <label>Avis<select name="opinion" defaultValue={opinion ?? ''} disabled={busy}>
         <option value="" disabled>Sans avis</option><option>Pertinent</option><option>Peu pertinent</option>
       </select></label>
-      <button className="commerce-button" disabled={busy}>Enregistrer</button>
+      <button className="commerce-button" disabled={busy}>{busy?'Enregistrement…':'Enregistrer'}</button>
     </div>
     <p role="status">{message}</p>
   </form>

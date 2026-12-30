@@ -1,10 +1,10 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { NavLink, Outlet, useLocation, matchPath } from 'react-router-dom'
 import { Building2, Info, LogOut, PanelLeft, UserRound } from 'lucide-react'
 import { SyncHeader } from '../pages/Sync'
 import Brand from '../components/Brand'
 import { groups, pages } from '../routes/navigation'
-import { demo } from '../mocks/account'
+import { user,allowed } from '../services/auth'
 import { api } from '../services/api'
 
 export default function AppLayout({ logout, error }: { logout: () => void; error: string }) {
@@ -16,7 +16,7 @@ export default function AppLayout({ logout, error }: { logout: () => void; error
       <Brand/>
       <nav>{groups.map(group=><section key={group.title}>
         <h3>{group.title}</h3>
-        {group.items.map(({path,label,icon:Icon})=><NavLink key={path} to={path} title={label} aria-label={label}
+        {group.items.filter(p=>allowed(p.path)).map(({path,label,icon:Icon})=><NavLink key={path} to={path} title={label} aria-label={label}
           onClick={()=>{if(window.innerWidth<900) toggle(true)}}>
           <Icon/><span>{label}</span>
         </NavLink>)}
@@ -26,9 +26,9 @@ export default function AppLayout({ logout, error }: { logout: () => void; error
     <header>
       <button aria-expanded={!compact} aria-label="Menu de navigation" onClick={()=>toggle(!compact)}><PanelLeft/></button>
       <h1>{matchPath('/opportunites/:runId/:position', pathname) ? 'Fiche opportunité' : pages.find(p=>matchPath(p.path,pathname))?.label}</h1>
-      <SyncHeader/>
-      <div><Building2/>{api.dashboard().company.name}</div>
-      <div><UserRound/>{demo.role} · Démo</div>
+      {user?.full && <SyncHeader/>}
+      <div><Building2/>{user?.company ?? api.dashboard().company.name}</div>
+      <div><UserRound/>{user ? user.name+' · '+user.role : 'Mode démonstration'}</div>
     </header>
     <main className="workspace">{error && <p role="alert" className="commerce-error">{error}</p>}<Outlet/></main>
     <footer className="doctrine"><Info/><span><b>Doctrine</b> Un signal n'est pas une garantie de gain — Potentiels = bornes maximales, non cumulables. La décision reste humaine.</span></footer>

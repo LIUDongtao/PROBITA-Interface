@@ -1,5 +1,6 @@
 """Run from Backend after the Interface build. Requires Chrome and Playwright."""
 from pathlib import Path
+from check05 import create
 import subprocess
 import sys
 import time
@@ -32,11 +33,39 @@ def start(command, cwd, check):
 def check(p):
     p.set_default_timeout(10000)
     p.goto(url + "/connexion")
-    fields = p.locator("form input")
-    hints = p.locator("b")
-    for i in range(2):
-        fields.nth(i).fill(hints.nth(i).inner_text())
-    p.locator("form button").last.click()
+    account=create(1)
+    p.locator('#email').fill(account['email'])
+    p.locator('#password').fill(account['password'])
+    p.get_by_text("Se connecter").click()
+    p.locator('nav a[href="/utilisateurs"]').click()
+    p.locator("main tbody tr").first.wait_for()
+    import secrets
+    mailbox=secrets.token_hex(8)+'@example.test'
+    p.locator('main [name=name]').fill('Standard')
+    p.locator('main [name=email]').fill(mailbox)
+    p.locator('main [name=password]').fill(account['password'])
+    p.get_by_text('Enregistrer',exact=True).click()
+    p.get_by_text('Compte enregistré.').wait_for()
+    p.locator('main input[type=search]').fill(mailbox)
+    p.get_by_text(mailbox,exact=True).wait_for()
+    p.locator('nav a[href="/profil"]').click()
+    p.get_by_text('Modifier le profil').click()
+    p.locator('[name=sector]').fill('Recette')
+    p.get_by_text('Enregistrer',exact=True).click()
+    p.get_by_text('Profil enregistré.').wait_for()
+    p.locator('nav a[href="/historique"]').click()
+    p.get_by_text('Suivant',exact=True).click()
+    p.locator('main tbody tr').first.wait_for()
+    p.locator('[name=q]').fill('absent-05')
+    p.get_by_text('Filtrer',exact=True).click()
+    p.get_by_text('Aucune analyse correspondante.').wait_for()
+    p.get_by_text('Effacer',exact=True).click()
+    p.locator('main tbody tr').first.wait_for()
+    def widths():
+        for w in [768,1024,1280,1440,1920]:
+            p.set_viewport_size(dict(width=w,height=900))
+            assert p.evaluate("document.documentElement.scrollWidth<=innerWidth && document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth+1"),w
+    widths()
     p.locator('nav a[href="/importation"]').click()
     p.locator(".db-link").get_by_text("Base locale", exact=False).wait_for()
 
@@ -57,6 +86,7 @@ def check(p):
         click("Confirmer la nouvelle version")
     click("Consulter les résultats")
     p.locator(".db-storage").get_by_text("Stockage local", exact=False).wait_for()
+    widths()
     for kind in ("les signaux", "le rapport qualité"):
         with p.expect_download() as download:
             click(f"Exporter {kind} (CSV)")
@@ -82,8 +112,7 @@ def check(p):
     p.locator('nav a[href="/importation"]').click()
     p.locator('nav a[href="/parametres"]').click()
     click("Actualiser l’état")
-    click("Synchroniser maintenant")
-    p.get_by_text("Éléments confirmés pendant", exact=False).wait_for()
+    widths()
     click("Consulter les détails")
     p.locator("main tbody tr").first.wait_for()
     p.locator('nav a[href="/importation"]').click()
@@ -102,6 +131,19 @@ def check(p):
         assert "Mode démonstration" in p.locator(".commerce-origin").inner_text()
         assert p.locator(".db-storage").count() == 0
     assert before == p.request.get(api + "/sync/status").json()["reports"].keys()
+    p.unroute(api + "/**")
+    p.get_by_label('Déconnexion').click()
+    p.locator('#email').fill(mailbox)
+    p.locator('#password').fill(account['password'])
+    p.get_by_text('Se connecter').click()
+    p.locator('nav a[href="/profil"]').wait_for()
+    for path in ('/historique','/utilisateurs','/importation','/parametres'):
+        assert not p.locator('nav a[href="'+path+'"]').count()
+    p.get_by_label('Déconnexion').click()
+    p.locator('form aside button').click()
+    p.locator('nav a[href="/importation"]').click()
+    assert not p.locator('input[type=file]').count()
+    assert not p.locator('nav a[href="/historique"]').count()
     print("UI OK")
 
 

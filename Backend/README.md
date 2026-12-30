@@ -1,37 +1,24 @@
-# Interface V0.4
+# Serveur PROBITA V0.5 et moteur Commerce V2
 
-Architecture locale avec Outbox et seconde instance PostgreSQL de test.
-Lire [SYNC.md](SYNC.md) pour le schéma, la configuration, les limites et
-la proposition de migration Neon soumise à autorisation.
-Utiliser le [guide local FastAPI et PostgreSQL](API.md) pour le développement
-et les tests. Les instructions ci-dessous concernent le moteur CLI d’origine.
+Le service FastAPI relie le moteur Python au stockage PostgreSQL. Les coûts proviennent du référentiel produits. Le module Procurement ne constitue pas une dépendance d’exécution.
 
-# Probita — Module Commerce (Sales Decision Engine) V2
+## Installation
 
-Module autonome d'analyse des ventes. Aucun lien de code avec le module
-Procurement : le pont coûts passe uniquement par le référentiel produits
-(colonnes `cout_cump_12m`, `cout_6m_recent`, `cout_6m_ant`).
+Suivre le [guide principal](../README.md) pour les deux instances, la configuration, les migrations et le premier compte. Les commandes suivantes supposent les dépendances installées et le répertoire `Backend` ouvert.
 
-## Démarrage
-
-```bash
-cd Projet_V2
-python -m venv venv
-# Windows :
-venv\Scripts\activate
-# macOS / Linux :
-source venv/bin/activate
-
-pip install -r requirements.txt
-python main.py chemin\vers\un\jeu.xlsx
+```powershell
+.\.venv\Scripts\python.exe test_recette.py
+.\.venv\Scripts\python.exe main.py jeux_test\jeu_1_modele.xlsx
+.\.venv\Scripts\python.exe -m uvicorn api:app --host 127.0.0.1 --port 8000
 ```
 
-Exemples :
-```bash
-python main.py jeu-test-vente-1-modele.xlsx          # un classeur
-python main.py jeux\ --out rapports                  # tous les .xlsx d'un dossier + exports CSV
-python test_recette.py                              # recette sur les 5 jeux de test
-```
+Les deux premières commandes servent à vérifier le moteur seul. Le parcours connecté passe par l’API. Pour les exports du programme en ligne de commande, ajouter `--out exports` après le fichier.
+
+## Documents du serveur
+
+- [Contrat HTTP](API.md) et [authentification](AUTH.md)
+- [Schéma métier](README_DB.md), [migration et tests](MIGRATION05.md) et [synchronisation](SYNC.md)
+- [Contrat Stratégie à confirmer](STRATEGY_INTEGRATION.md)
 
 ## Format d'entrée
 
@@ -50,7 +37,7 @@ SR004 baisse anormale PV, SR005 baisse volume, SR006 remise hors seuil,
 SR007 hors grille, SR008 dérive remises, SR009 dérogation récurrente,
 SR010 vente sous coût, SR011 coût non répercuté (fenêtres 6+6 m),
 SR012 érosion marge, SR013 client marge négative, SR014 concentration CA,
-SR015 décroissance, SR016 écart grille. SR018 « mix » : DIFFÉRÉ.
+SR015 décroissance, SR016 écart grille. SR018 reste différée.
 
 Contrôles d'entrée : R-ENT-1 (colonnes obligatoires `customer_id` et
 `unit_price_net` sinon rejet total), R-ENT-2 (lignes invalides exclues et
@@ -77,7 +64,7 @@ R-PREP-2 (segment « Tous », jamais inventé).
 ```
 probita_commerce/
   model.py      structures (SaleLine, Product, Client, GridEntry, ImportReport)
-  importer.py   lecture classeur un-onglet / CSV
+  importer.py   lecture du classeur, CSV limité aux ventes
   quality.py    contrôle qualité, DQ, exclusions
   rules.py      moteurs SR001-SR016 (+ paramètres P)
   engine.py     orchestration

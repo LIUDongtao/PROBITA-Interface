@@ -1,13 +1,14 @@
-﻿import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { ArrowRight, Eye, EyeOff, FlaskConical, LockKeyhole, Mail } from 'lucide-react'
 import Brand from '../components/Brand'
-import { demo } from '../mocks/account'
+import { api } from '../services/auth'
 import s from './Login.module.css'
 
-export default function Login({ login }: { login: (email: string, password: string) => boolean }) {
+export default function Login() {
   const [visible, show] = useState(false)
-  const [error, setError] = useState('')
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const [error, setError] = useState(location.search.includes('expiration')?'Votre session a expiré. Veuillez vous reconnecter.':'')
+  const [busy,setBusy] = useState(false)
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     const email = form.elements.namedItem('email') as HTMLInputElement
@@ -15,7 +16,14 @@ export default function Login({ login }: { login: (email: string, password: stri
     if (!email.value) setError('Saisissez votre adresse e-mail.')
     else if (!email.validity.valid) setError('Adresse e-mail invalide.')
     else if (!password.value) setError('Saisissez votre mot de passe.')
-    else if (!login(email.value.trim(), password.value)) setError('Adresse e-mail ou mot de passe incorrect.')
+    else if (!busy) {
+      setBusy(true)
+      try {
+        await api('/auth/login',{tenant:Number(new FormData(form).get('tenant')),email:email.value.trim(),password:password.value})
+        sessionStorage.removeItem('commerce.id')
+        location.replace('/')
+      } catch(e) {setError((e as Error).message);setBusy(false)}
+    }
   }
   return <main className={s.screen}>
     <section className={s.hero}>
@@ -43,6 +51,8 @@ export default function Login({ login }: { login: (email: string, password: stri
       <form onSubmit={submit} noValidate onChange={()=>setError('')}>
         <h2>Connexion</h2>
         <p>Accédez à votre espace d’analyse commerciale.</p>
+        <label htmlFor="tenant">Numéro d’entreprise</label>
+        <div className={s.field}><input id="tenant" name="tenant" type="number" min="1" defaultValue="1" required/></div>
         <label htmlFor="email">Adresse e-mail</label>
         <div className={s.field}><Mail/><input id="email" name="email" type="email" autoComplete="username" placeholder="nom@entreprise.fr" required/></div>
         <label htmlFor="password">Mot de passe</label>
@@ -50,12 +60,12 @@ export default function Login({ login }: { login: (email: string, password: stri
           <button type="button" aria-label={visible?'Masquer le mot de passe':'Afficher le mot de passe'} onClick={()=>show(!visible)}>{visible?<EyeOff/>:<Eye/>}</button>
         </div>
         {error && <div role="alert">{error}</div>}
-        <button className={s.submit}>Se connecter <ArrowRight/></button>
-        <aside><strong><FlaskConical/>Compte de démonstration</strong>
-          <div>Adresse e-mail <b>{demo.email}</b></div>
-          <div>Mot de passe <b>{demo.password}</b></div>
-          <small>Authentification simulée en local · Données fictives</small>
-        </aside>
+        <button disabled={busy} className={s.submit}>{busy?'Connexion en cours…':'Se connecter'} <ArrowRight/></button>
+        <aside><button disabled={busy} className="commerce-button" type="button" onClick={()=>{
+          sessionStorage.removeItem('commerce.id')
+          sessionStorage.setItem('probita.demo','1')
+          location.replace('/')
+        }}><FlaskConical/>Mode démonstration</button><small>Données fictives · Sans connexion</small></aside>
       </form>
     </div>
   </main>

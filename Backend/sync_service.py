@@ -77,7 +77,7 @@ def cloud_health():
 
 
 def enqueue(repo, aid, feedback=None):
-    if not aid:
+    if not aid or repo.t != int(required("LOCAL_TENANT_ID")):
         return
     repo.c.execute("SELECT pg_advisory_xact_lock(%s::bigint)", (repo.t,))
     repo.c.execute("""INSERT INTO sync_outbox(tenant_id,analysis_id,feedback_id)

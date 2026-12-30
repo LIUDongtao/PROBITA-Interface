@@ -1,15 +1,17 @@
 """Run against the isolated local synthetic database only. Persists reports."""
 import os
+from check05 import create, headers
 from pathlib import Path
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 from probita_commerce.engine import run_file
 from api import app, base
 
-client = TestClient(app, base_url="http://127.0.0.1:8000")
-assert os.getenv("POSTGRES_PORT") == "55432"
+client = TestClient(app, headers=headers, base_url="http://127.0.0.1:8000")
+assert os.getenv("POSTGRES_PORT") == "55435"
+assert client.post("/auth/login",json=create(1)).is_success
 assert client.get("/health").is_success
-assert client.get("/health/db").is_success
+assert client.get("/health/db").json()=={"ok":True}
 with patch.dict(os.environ, POSTGRES_PORT="1"):
     assert client.get("/health/db").status_code == 503
     assert client.get(base).status_code == 503
@@ -38,6 +40,7 @@ for path in files:
         continue
     aid = report["analysis_id"]
     url = f"{base}/{aid}"
+    report.pop("unchanged",None)
     assert client.get(url).json() == report
     assert any(row["analysis_id"] == aid for row in client.get(base).json())
     signal = report["signaux"][0]

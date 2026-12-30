@@ -315,3 +315,70 @@ Qualité、Rapport 表头与 Ouvrir 按钮出现断行，窄窗口布局需要�
 Interface 和 Backend，保留原远端和提交历史。已确认组员代码、SQL 和
 五份合成工作簿的公开许可。仅清理工作副本 Repository 查询的行尾空格，
 未改规则或查询逻辑。文件参与引擎版本指纹，首次重传可能产生新版本。
+
+============================================================
+V0.5 — Authentification, sécurité, gestion des données et optimisation de l’interface
+2026-12-31 · 本地开发与合成数据验收
+============================================================
+
+一、范围与备份
+基于 7fe344f 增量开发。Backend/.local/v04/source.zip 保存 V0.4 跟踪源码。
+data、mock 保存停机冷备，分别复制至独立的 verify05、mock05 验证恢复。
+所有备份、数据库和环境配置均留在 Git 忽略目录或忽略文件中。
+未改组员源目录、原始 SQL、Commerce 核心规则和模型，未接入 Neon，未提交或推送。
+
+二、文件
+Backend 新增 identity.py、migrate05.py、database/v05.sql、database/v05_down.sql、
+check05.py、AUTH.md、MIGRATION05.md、STRATEGY_INTEGRATION.md。
+修改 api.py、sync_service.py、check_api.py、check_ui.py、check_sync.py、
+API.md、README.md、SYNC.md。根目录更新 README.md。
+Interface 修改 README.md、更新日志.txt、src/App.tsx、layouts/AppLayout.tsx、
+mocks/account.ts、routes/navigation.ts、services/auth.ts、commerce.ts、sync.ts、
+types/commerce.ts、pages/Login、CommerceImport、CommerceHistory、CommerceResults、
+CommerceOpportunity 和 Sync。新增 src/pages/Accounts.tsx、src/v05.css。
+
+三、迁移与认证
+仅日常源库 55432 和测试副本 55435 应用 V0.5。复用 users.password_hash、
+tenants 已有资料字段和四种角色。新增强制租户 RLS 的 local_sessions 和必要授权。
+副本 up、重复 up、down、up 验证成功，日常源库迁移和重复检测成功。
+日常源库旧报告 13 份全部重新打开，28 条 synced，模拟目标 28 条回执。
+首次管理员由本人在 Backend 交互运行 .\.venv\Scripts\python.exe identity.py 创建。
+输入企业编号、邮箱和密码登录。使用随机盐 scrypt、每进程每分钟 10 次登录限制、
+8 小时服务端可撤销会话与 HttpOnly、SameSite Strict Cookie，POST 校验来源和自定义头。
+刷新重验账号，退出撤销当前会话，改密、禁用、重置或编辑其他账号撤销相关会话。
+业务事务按会话身份设置租户与用户，不使用固定测试身份。无连接池。
+原技术账号继续在专用测试租户处理白名单事件。身份、密码、资料和授权不参与同步。
+
+四、权限与资料
+ADMIN_CLIENT 可编辑企业资料、管理其他本企业用户、查审计、执行全部 Commerce 操作。
+仅同步源租户管理员可手动同步及重试。HABILITE_MARGES 可查完整报告、历史、机会、
+跟进、导出和同步状态，导入另需 can_import。STANDARD 仅有企业资料查看与本人改密。
+ADMIN_PLATEFORME 不开放企业登录。没有按销售姓名推断客户授权。
+企业资料使用名称、行业、员工数、年营业额，修改写审计，首页读取同一数据。
+演示入口无密码，静态五份报告与演示战略页面不使用真实业务会话。
+
+五、界面和业务
+历史页后端每页 10 条，支持文件名、报告编号、日期、最低 DQ、同步状态、日期排序。
+表格局部滚动，文件名悬停或聚焦展开，防止金额、百分比、表头和操作按钮拆分。
+同步历史显示当前状态和已恢复标记。报告保存与连接状态分开显示。
+商业机会按 business_key 共享跟进历史，显示操作者和时间，提示未保存修改。
+信号支持状态及评价筛选。保留 comment 的原评价含义，不新增备注。
+Excel 上传限制、重复导入提示、版本确认弹窗和本地存储提示已更新。CSV 仅支持销售行解析，
+不足以导入四类资料，网页不开放 CSV 导入。导出前重新校验报告权限。
+战略接口草案待小组确认。真实页面不计算 ISC、ST、S-STRAT、Impact、Effort 或优先级。
+
+六、自动化与局限
+test_recette.py、test_repository.py --api、test_repository.py、check05.py、check_api.py、
+check_sync.py、check_ui.py、npm.cmd run build 和 npm.cmd run lint 均有通过记录。
+五组 DQ / 信号数为 100% / 28、99.1% / 28、81.7% / 14、57.4% / 15、拒绝 / 0。
+Jeu 5 缺 customer_id、unit_price_net，命中 R-ENT-1。
+恢复副本验证双租户、会话过期、禁用、改密、管理员权限、导入授权和跨租户拒绝。
+同步副本验证断线、重试、回执、幂等、事务回滚、冲突、退出后队列保留及重启。
+Chrome 覆盖登录、创建及搜索用户、普通用户菜单、企业资料、上传、历史搜索和分页、
+反馈、导出、演示隔离等。768、1024、1280、1440、1920 检查主要表格所在页的整体溢出。
+没有穷举所有下拉、弹窗、交互和尺寸组合。没有执行独立渗透测试。用户手动验收待进行。
+FastAPI TestClient 有 httpx 兼容性弃用警告。当前仅为单机 HTTP 开发模式。
+V0.6 建议确认销售分配映射、技术账号最小授权、生产会话策略、战略输入合同及隔离测试分支。
+未开发一键启动、Electron、真实云同步或云端恢复。
+
+Un signal n'est pas une garantie de gain — Potentiels = bornes maximales, non cumulables. La décision reste humaine.

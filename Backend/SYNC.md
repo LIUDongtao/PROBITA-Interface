@@ -1,4 +1,16 @@
-# PROBITA V0.4 — synchronisation PostgreSQL
+# PROBITA V0.5 — synchronisation PostgreSQL
+
+## Identité locale V0.5
+
+Les appels HTTP utilisent la session vérifiée. Les imports et suivis conservent leur auteur local
+(import_batches.created_by, status_history.changed_by, audit_logs.actor_id). Les tâches renvoient à ces éléments.
+Uniquement le tenant source configuré et les empreintes des fichiers synthétiques déjà approuvées.
+Le traitement automatique conserve le compte technique de recette V0.4, indépendant de la session web.
+Ce compte métier ADMIN_CLIENT reste limité à son tenant par RLS. Il partage le rôle SQL backend de confiance.
+Seul un administrateur du tenant source peut déclencher ou relancer le traitement.
+Aucune copie des utilisateurs, mots de passe, sessions, droits ou profils. La cible utilise son propre acteur.
+Aucune migration V0.5 sur la cible. Les incidents historiques restent visibles après reprise.
+Voir [migration et tests sur copies](MIGRATION05.md). Les instructions V0.4 suivantes concernent le socle de synchronisation.
 
 ## Périmètre livré
 
@@ -9,7 +21,7 @@ Il ne protège pas contre la perte du disque. Les deux utilisent PostgreSQL
 écriture. La variable SYNC_MODE absente ou différente de mock désactive les
 envois. Il n'existe aucun repli vers Neon.
 
-Les comptes proviennent de deux seeds indépendants. La session PostgreSQL
+Les comptes techniques proviennent de deux seeds indépendants. La session PostgreSQL
 vérifie l'utilisateur actif, le tenant actif, le rôle et la RLS. L'expéditeur
 vérifie aussi le compte de recette attendu des deux côtés. Les identifiants
 SQL de la cible viennent exclusivement de sa propre configuration. L'interface
@@ -18,39 +30,7 @@ seulement. Ne jamais fournir de données réelles.
 
 ## Installation et retour en arrière
 
-Sauvegardes des sources V0.3 modifiées dans .local/v03-backup (Interface.zip
-et Backend.zip). Les modules Python de probita_commerce sont à plat dans
-l'archive backend, les fichiers de ce paquet sont restés inchangés.
-Ces archives ne contiennent ni secrets ni copie des données du cluster.
-Pour revenir à V0.3, arrêter les services, restaurer les sources concernées,
-retirer les nouveaux modules V0.4 de la compilation et désactiver SYNC_MODE.
-Les tables ajoutées peuvent rester sur place. Ne pas supprimer de données.
-Les écritures effectuées par V0.3 ne créent pas de tâches.
-
-Sur un nouveau poste, après l'installation V0.3 décrite dans API.md, lancer
-depuis Backend avec le cluster local actif et sans API en cours :
-
-```powershell
-.\.venv\Scripts\python.exe sandbox_db.py migrate
-.\.venv\Scripts\python.exe sandbox_db.py init
-```
-
-Le premier script applique database/outbox.sql sur le cluster local. Le second
-initialise .local/mock, génère .local/mock.env et applique database/receipts.sql.
-Les deux scripts activent et forcent la RLS par tenant dans la transaction
-de création. Ne jamais appliquer les fragments SQL seuls. Les scripts vérifient
-le répertoire de données et utilisent uniquement des ports de bouclage fixes.
-Ajouter SYNC_MODE=mock au .env local pour activer le test. Pour reprendre
-une V0.3 existante, avant la première utilisation et après vérification des jeux,
-exécuter une seule fois la commande suivante sur la copie de test :
-
-```powershell
-.\.venv\Scripts\python.exe -c "from sync_service import bootstrap; bootstrap()"
-```
-
-Elle sélectionne les rapports dont les empreintes sont autorisées et leurs
-avis par clé commerciale. Les rapports sont ordonnés par snapshot_seq, puis
-les avis par identifiant. Ne pas utiliser ce rattrapage pour un tenant réel.
+Suivre les sections 9 et 10 du [guide principal](../README.md) et le [protocole de sauvegarde](MIGRATION05.md). Sur une base vide, local_db.py init crée la source, sandbox_db.py migrate ajoute sync_outbox et sync_attempts, puis sandbox_db.py init crée la cible et sync_receipts. Les scripts activent et forcent la RLS dans la transaction de création. Ne jamais appliquer les fragments SQL seuls. Activer SYNC_MODE=mock uniquement sur la source. Pour suspendre l’expédition, arrêter l’API, remplacer cette valeur par off et relancer l’API. Conserver les files et les reçus. Le redémarrage avec mock reprend les tâches en attente.
 
 ## Transactions et dépendances
 

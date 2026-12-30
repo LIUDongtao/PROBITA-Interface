@@ -1,7 +1,8 @@
+import { http } from './auth'
 import type { CommerceReport, CommerceRun, CommerceSource } from '../types/commerce'
 
 export const commerceAssets = import.meta.env.BASE_URL + 'commerce/'
-export const commerceEndpoint = import.meta.env.VITE_COMMERCE_ANALYSIS_URL?.trim() || 'http://127.0.0.1:8000/commerce/analyses'
+export const commerceEndpoint = 'http://127.0.0.1:8000/commerce/analyses'
 export const datasets = [
   { key: 'jeu_1_modele', label: 'Jeu 1 · Modèle' },
   { key: 'jeu_2_bon', label: 'Jeu 2 · Bonne qualité' },
@@ -75,7 +76,7 @@ async function decode(response: Response, mode: CommerceRun['mode']): Promise<Co
 export class VersionConflict extends Error {}
 
 async function request(path: string, init?: RequestInit) {
-  const response = await fetch(commerceEndpoint + path, init).catch(() => {
+  const response = await http(commerceEndpoint + path, init).catch(() => {
     throw new Error('Service Commerce inaccessible. Vérifiez que le serveur Python est démarré. Stockage local non confirmé.')
   })
   if (!response.ok) {
@@ -99,8 +100,8 @@ export interface HistoryRow {
   status: string
 }
 
-export async function historyRows(): Promise<HistoryRow[]> {
-  const rows = await (await request('')).json()
+export async function historyRows(params=''): Promise<HistoryRow[]> {
+  const rows = await (await request('?'+params)).json()
   if (!Array.isArray(rows)) throw new Error('Historique invalide.')
   return rows
 }

@@ -2,6 +2,9 @@
 Run with no other worker. No rows deleted. Injected conflicts roll back.
 """
 import os
+from check05 import create, headers
+import local_db as db
+os.environ['SYNC_MODE']='mock'
 import subprocess
 import sys
 import time
@@ -13,7 +16,23 @@ from fastapi.testclient import TestClient
 import sync_service as sync
 from api import app, base
 
-client = TestClient(app, base_url="http://127.0.0.1:8000")
+# Only the two restored test clusters. Even subprocess crash tests use this routing.
+connect = psycopg.connect
+
+
+def isolated_connect(*args, **kwargs):
+    if kwargs.get('host')!='127.0.0.1' or kwargs.get('port') not in (55435,55433):
+        raise RuntimeError('Test hors périmètre')
+    if kwargs['port']==55433:
+        kwargs['port']=55436
+    return connect(*args,**kwargs)
+
+
+def isolate():
+    psycopg.connect=isolated_connect
+
+
+client = TestClient(app, headers=headers, base_url="http://127.0.0.1:8000")
 files = sorted(Path("jeux_test").glob("*.xlsx"))
 
 
@@ -28,7 +47,12 @@ def upload(index):
 
 
 def cluster(script, action):
-    subprocess.run([sys.executable, script, action], check=True, timeout=100)
+    name, port = ('mock05',55436) if script=='sandbox_db.py' else ('verify05',55435)
+    db.data=db.local/name
+    if action=='stop':
+        db.run('pg_ctl','-w','stop')
+    else:
+        db.run('pg_ctl','-o',f'-p {port}','-l',db.local/(name+'.log'),'-w','start')
 
 
 def counts():
@@ -66,7 +90,11 @@ def test_offline(index):
         assert client.get(base + "/" + aid).json() == report
     finally:
         cluster("sandbox_db.py", "start")
-    with TestClient(app, base_url="http://127.0.0.1:8000") as live:
+    assert client.post('/auth/logout').is_success
+    assert client.get(base).status_code==401
+    with TestClient(app, headers=headers, base_url="http://127.0.0.1:8000") as live:
+        assert live.post('/auth/login',json=credentials).is_success
+        assert client.post('/auth/login',json=credentials).is_success
         for _ in range(25):
             if live.get("/sync/status").json()["reports"][aid]["state"] == "synced":
                 break
@@ -85,7 +113,7 @@ def test_crash(report):
     assert status()["reports"][aid]["cloud_saved"]
     assert status()["reports"][aid]["state"] == "pending"
     before = counts()
-    code = "import os,sync_service as s; s.acknowledge=lambda *a: os._exit(42); s.process_one(True)"
+    code = "import check_sync; check_sync.isolate(); import os,sync_service as s; s.acknowledge=lambda *a: os._exit(42); s.process_one(True)"
     assert subprocess.run([sys.executable, "-c", code], timeout=30).returncode == 42
     after = counts()
     assert after[:3] == before[:3] and after[3] == before[3]+1 and after[4] == before[4]+1
@@ -137,7 +165,7 @@ def test_write_failure(index):
     row = status()["reports"][aid]
     assert row["state"] == "failed" and not row["cloud_saved"] and counts() == before
     # Interrupt the process after the entire report is committed, before the local ACK.
-    code = "import os,sync_service as s; s.acknowledge=lambda *a: os._exit(42); s.process_one(True)"
+    code = "import check_sync; check_sync.isolate(); import os,sync_service as s; s.acknowledge=lambda *a: os._exit(42); s.process_one(True)"
     assert subprocess.run([sys.executable, "-c", code], timeout=30).returncode == 42
     committed = counts()
     assert committed[0] == before[0]+1 and committed[2] > before[2]
@@ -161,12 +189,15 @@ def test_rls():
             remote.c.execute("SELECT set_config('app.tenant_id','9999999',true)")
             assert not remote.c.execute("SELECT 1 FROM sync_receipts").fetchone()
     with patch.dict(os.environ, LOCAL_TENANT_ID="9999999"):
-        assert client.get("/sync/status").status_code == 403
+        assert client.post("/sync/run").status_code == 403
     print("Tenant isolation OK")
 
 
 if __name__ == "__main__":
-    assert __debug__ and sync.enabled() and os.environ["POSTGRES_PORT"] == "55432"
+    assert __debug__ and sync.enabled() and os.environ["POSTGRES_PORT"] == "55435"
+    isolate()
+    credentials=create(1)
+    assert client.post('/auth/login',json=credentials).is_success
     assert sync.cloud_health()
     sync.drain(True)
     previous = client.get(base).json()

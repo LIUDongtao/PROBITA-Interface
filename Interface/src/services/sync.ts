@@ -1,3 +1,4 @@
+import { http,demoMode } from './auth'
 import { useSyncExternalStore } from 'react'
 import { commerceEndpoint } from './commerce'
 
@@ -8,7 +9,7 @@ type Summary = {
   mode: 'off' | 'mock'; last_error: string | null; last_success: string | null
   reports: Record<string, ReportState>
 }
-export type Attempt = { id: string; analysis_id: string; feedback: boolean; state: State; attempted_at: string; reason: string | null }
+export type Attempt = { id: string; analysis_id: string; feedback: boolean; current_state:State; state: State; attempted_at: string; reason: string | null }
 type Snapshot = { local?: boolean; cloud?: boolean | null; summary?: Summary; busy?: boolean }
 
 const root = new URL(commerceEndpoint, location.href).origin
@@ -23,7 +24,7 @@ function publish(data: Partial<Snapshot>) {
 }
 
 async function fetchApi<T>(path: string, method = 'GET'): Promise<T> {
-  const res = await fetch(root + path, { method, signal: AbortSignal.timeout(method === 'GET' ? 10000 : 90000) })
+  const res = await http(root + path, { method, signal: AbortSignal.timeout(method === 'GET' ? 10000 : 90000) })
   if (!res.ok) throw new Error('Service indisponible')
   return res.json()
 }
@@ -58,7 +59,7 @@ export async function runSync(retry: boolean) {
 
 function subscribe(fn: () => void) {
   listeners.add(fn)
-  if (listeners.size === 1) {
+  if (!demoMode && listeners.size === 1) {
     void refresh()
     timer = window.setInterval(refresh, 12000)
   }

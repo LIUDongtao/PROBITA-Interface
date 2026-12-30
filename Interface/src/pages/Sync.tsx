@@ -1,3 +1,4 @@
+import {user} from '../services/auth'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { attempts, refresh, runSync, useSync, type Attempt } from '../services/sync'
@@ -36,7 +37,12 @@ export function Storage({ id, compact = false }: { id: string; compact?: boolean
   const report = summary?.reports[id]
   useEffect(() => { if (!compact) void refresh() }, [id, compact])
   if (!report) return <span className="db-line">Stockage non vérifié</span>
-  return <div className={compact ? 'db-compact' : 'db-storage'}>
+  if(compact) return <div className="db-compact">
+    <Badge label="Local" state="up" text="Enregistré"/>
+    <Badge label="Cloud test" state={report.cloud_saved?'up':report.state} text={report.cloud_saved?'Enregistré':'Non confirmé'}/>
+    <Badge label="Synchro" state={report.state}/>
+  </div>
+  return <div className="db-storage">
     <span className="db-line">
       <Badge label="Stockage local" state={report.local_saved ? 'up' : 'failed'} text={report.local_saved ? 'Enregistré' : 'Échec'}/>
       <Badge label="Stockage cloud (test)" state={report.cloud_saved ? 'up' : report.state}
@@ -75,7 +81,7 @@ export function SyncSettings() {
       setMessage('Éléments confirmés pendant cette exécution : ' + result.processed)
     } catch { setMessage('Synchronisation non confirmée. Actualisez l’état.') }
   }
-  const disabled = busy || s?.running || s?.mode !== 'mock' || !!s.conflicts
+  const disabled = !user?.admin || busy || s?.running || s?.mode !== 'mock' || !!s.conflicts
   return <section className="commerce">
     <small>Paramètres · Mode de stockage : Hybride</small>
     <h2>Base de données et synchronisation</h2>
@@ -88,12 +94,12 @@ export function SyncSettings() {
         <div><dt>Échecs</dt><dd>{s?.failed ?? '—'}</dd></div>
         <div><dt>Conflits</dt><dd>{s?.conflicts ?? '—'}</dd></div>
       </dl>
-      {s?.last_error && <p>Dernier incident : {s.last_error}</p>}
+      {s?.last_error && <p>Dernier incident historique : {s.last_error}</p>}
       {!!s?.conflicts && <p role="alert">File suspendue. Les deux versions sont conservées. Demandez une vérification avant toute reprise.</p>}
       <div className="commerce-controls">
-        <button className="commerce-button" disabled={disabled} onClick={() => void run(false)}>Synchroniser maintenant</button>
+        {user?.admin && <button className="commerce-button" disabled={disabled} onClick={() => void run(false)}>Synchroniser maintenant</button>}
         <button className="commerce-button secondary" onClick={() => void refresh()}>Actualiser l’état</button>
-        <button className="commerce-button secondary" disabled={disabled || !s?.failed} onClick={() => void run(true)}>Réessayer les synchronisations échouées</button>
+        {user?.admin && <button className="commerce-button secondary" disabled={disabled || !s?.failed} onClick={() => void run(true)}>Réessayer les synchronisations échouées</button>}
       </div>
       <p role="status">{message}</p>
     </article>
@@ -106,7 +112,7 @@ export function SyncSettings() {
         <div className="table"><table><thead><tr><th>Date</th><th>Rapport</th><th>Résultat</th>{details && <th>Motif</th>}</tr></thead>
           <tbody>{rows.slice(0, details ? 100 : 5).map(row => <tr key={row.id}>
             <td>{date(row.attempted_at)}</td><td>#{row.analysis_id}</td>
-            <td><Badge label={row.feedback ? 'Suivi' : 'Analyse'} state={row.state}/></td>
+            <td><Badge label={row.feedback ? 'Suivi' : 'Analyse'} state={row.state}/>{row.state!== 'synced' && (row.current_state==='synced'?' · Résolu':row.current_state==='conflict'?' · Conflit actuel':' · Non résolu')}</td>
             {details && <td>{row.reason || '—'}</td>}
           </tr>)}</tbody>
         </table></div>}

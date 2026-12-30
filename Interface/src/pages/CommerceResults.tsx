@@ -1,3 +1,5 @@
+import {allowed} from '../services/auth'
+import {readRun} from '../services/commerce'
 import { Storage } from './Sync'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -47,14 +49,23 @@ function sortValue(value: string): Sort {
 }
 
 export default function CommerceResults({ run, opportunities = false }: { run: CommerceRun | null; opportunities?: boolean }) {
+  const [status,setStatus]=useState('')
+  const [opinion,setOpinion]=useState('')
   const [query, setQuery] = useState('')
   const [rule, setRule] = useState('')
   const [sort, setSort] = useState<Sort>('potential')
   const [confidence, setConfidence] = useState('')
   const title = opportunities ? 'Opportunités commerciales' : 'Aperçu des résultats — Module Commerce'
   if (!run) return <section className="commerce"><h2>{title}</h2><article className="card">
-    <p>Aucun rapport chargé pour cette session.</p><Link className="commerce-button" to="/importation">Accéder à l’importation</Link>
+    <p>Aucun rapport chargé pour cette session.</p> {allowed('/importation')?<Link className="commerce-button" to="/importation">Accéder à l’importation</Link>:<Link className="commerce-button" to="/historique">Ouvrir un rapport</Link>}
   </article></section>
+  const current=run
+  async function download(kind:'signaux'|'rapport_qualite'){
+    try {
+      const fresh=current.mode==='fichier'?await readRun(current.id):current
+      exportCommerceCsv(fresh,kind)
+    } catch {window.alert('Export indisponible. Vérifiez la connexion et les droits.')}
+  }
   const { report } = run
   if (report.rejet) return <section className="commerce"><h2>{title}</h2><article className="card">
     <CommerceOrigin run={run}/><h3>{report.fichier}</h3><QualitySummary report={report}/>
@@ -66,6 +77,8 @@ export default function CommerceResults({ run, opportunities = false }: { run: C
   const confidences = [...new Set(report.signaux.map(signal => signal.confiance))].sort((a, b) => b - a)
   const signals = report.signaux.map((signal, index) => ({ signal, index }))
     .filter(({ signal }) => (!rule || signal.regle === rule)
+      && (!status || (signal.statut||'Non renseigné')===status)
+      && (!opinion || (signal.avis||'Sans avis')===opinion)
       && (!confidence || signal.confiance === Number(confidence))
       && [signal.regle, ruleName(signal.regle), signal.perimetre, signal.detail].some(value =>
         value.toLocaleLowerCase('fr').includes(term)))
@@ -91,8 +104,8 @@ export default function CommerceResults({ run, opportunities = false }: { run: C
         ['Confiance globale', score(report.confiance_globale, ' / 100')],
       ]}/>
       <div className="commerce-controls">
-        <button className="commerce-button secondary" onClick={() => exportCommerceCsv(run, 'signaux')}>Exporter les signaux (CSV)</button>
-        <button className="commerce-button secondary" onClick={() => exportCommerceCsv(run, 'rapport_qualite')}>Exporter le rapport qualité (CSV)</button>
+        <button className="commerce-button secondary" onClick={() => void download('signaux')}>Exporter les signaux (CSV)</button>
+        <button className="commerce-button secondary" onClick={() => void download('rapport_qualite')}>Exporter le rapport qualité (CSV)</button>
       </div>
     </article>
     <div className="commerce-results">
@@ -108,6 +121,8 @@ export default function CommerceResults({ run, opportunities = false }: { run: C
             <option value="">Toutes</option>
             {confidences.map(value => <option key={value} value={value}>{score(value, ' / 100')}</option>)}
           </select></label>
+          <label>Statut<select value={status} onChange={e=>setStatus(e.target.value)}><option value="">Tous</option>{['À traiter','En cours','Traitée','Écartée','Non renseigné'].map(x=><option key={x}>{x}</option>)}</select></label>
+          <label>Avis<select value={opinion} onChange={e=>setOpinion(e.target.value)}><option value="">Tous</option><option>Pertinent</option><option>Peu pertinent</option><option>Sans avis</option></select></label>
           <label>Trier par<select value={sort} onChange={event => setSort(sortValue(event.target.value))}>
             <option value="potential">Potentiel décroissant</option>
             <option value="confidence">Confiance décroissante</option>
@@ -116,11 +131,12 @@ export default function CommerceResults({ run, opportunities = false }: { run: C
         </div>
         <p role="status">{signals.length} {signals.length === 1 ? 'signal affiché' : 'signaux affichés'} sur {report.signaux.length}</p>
         {signals.length ? <div className="table commerce-signal-table"><table>
-          <thead><tr><th>Règle</th><th>Périmètre</th><th>Potentiel maximal</th><th>Confiance</th></tr></thead>
+          <thead><tr><th>Règle</th><th>Périmètre</th><th>Potentiel maximal</th><th>Confiance</th><th>Suivi</th><th>Détail</th></tr></thead>
           <tbody>{signals.map(({ signal, index }) => <tr key={index}>
             <td><span className="commerce-code">{signal.regle}</span><br/>{ruleName(signal.regle)}</td>
             <td><Link className="commerce-link" to={`/opportunites/${run.id}/${index + 1}`}>{signal.perimetre}</Link></td>
             <td>{money(signal.potentiel)}</td><td>{score(signal.confiance, ' / 100')}</td>
+            <td>{signal.statut||'—'}<br/>{signal.avis||'Sans avis'}</td><td><Link className="commerce-link" to={`/opportunites/${run.id}/${index + 1}`}>Détail</Link></td>
           </tr>)}</tbody>
         </table></div> : <p>{report.signaux.length ? 'Aucun signal ne correspond aux filtres.' : 'Aucun signal détecté.'}</p>}
       </article>

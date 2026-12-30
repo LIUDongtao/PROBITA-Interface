@@ -17,6 +17,7 @@ export interface CommerceSignal {
 }
 
 interface BaseReport {
+  unchanged?: boolean
   analysis_id?: string
   fichier: string
   motifs: string[]

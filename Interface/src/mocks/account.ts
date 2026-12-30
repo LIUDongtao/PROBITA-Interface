@@ -1,1 +1,2 @@
-﻿export const demo = { email: 'demo@probita.test', password: 'Probita01', role: 'Analyste démo' }
+// Le mode démonstration est accessible sans identifiants.
+export {}

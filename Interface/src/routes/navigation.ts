@@ -1,4 +1,4 @@
-﻿import { House, Building2, FileUp, ChartColumn, Target, Gauge, Compass, ListOrdered, Files, History, Settings } from 'lucide-react'
+import { House, Building2, FileUp, ChartColumn, Target, Gauge, Compass, ListOrdered, Files, History, Settings } from 'lucide-react'
 
 export const groups = [
   { title: 'Général', items: [
@@ -18,6 +18,7 @@ export const groups = [
   ] },
   { title: 'Administration', items: [
     { path: '/historique', label: 'Historique', icon: History, hint: 'Retrouver les analyses précédentes.' },
+    { path: '/utilisateurs',label:'Gestion des utilisateurs',icon:Building2,hint:'Comptes locaux' },
     { path: '/parametres', label: 'Paramètres', icon: Settings, hint: 'Configurer les préférences de votre espace.' },
   ] },
 ]

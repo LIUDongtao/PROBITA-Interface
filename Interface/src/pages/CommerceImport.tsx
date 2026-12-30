@@ -1,3 +1,5 @@
+import {user} from '../services/auth'
+import {useSync} from '../services/sync'
 import { useEffect, useRef, useState } from 'react'
 import { Download, FileSpreadsheet, Upload } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -8,6 +10,7 @@ import { CommerceOrigin, QualitySummary } from './CommerceResults'
 const fileSize = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
 
 export default function CommerceImport({ run, onRun }: { run: CommerceRun | null; onRun: (run: CommerceRun) => void }) {
+  const {cloud,local}=useSync()
   const [file, setFile] = useState<File | null>(null)
   const [dataset, setDataset] = useState('')
   const [drop, setDrop] = useState(false)
@@ -16,6 +19,8 @@ export default function CommerceImport({ run, onRun }: { run: CommerceRun | null
   const [conflict, setConflict] = useState(false)
   const [busy, setBusy] = useState<CommerceSource['type'] | null>(null)
   const [showReport, setShowReport] = useState(true)
+  const dialog=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{if(conflict) dialog.current?.showModal()},[conflict])
   const input = useRef<HTMLInputElement>(null)
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
@@ -27,6 +32,9 @@ export default function CommerceImport({ run, onRun }: { run: CommerceRun | null
     if (!candidate) {
       setFile(null)
       setFileError('')
+    } else if (candidate.size>15*1024**2) {
+      setFile(null)
+      setFileError('Classeur trop volumineux (15 Mo maximum).')
     } else if (!/\.xlsx$/i.test(candidate.name) || !candidate.size) {
       setFile(null)
       setFileError(!/\.xlsx$/i.test(candidate.name)
@@ -68,9 +76,11 @@ export default function CommerceImport({ run, onRun }: { run: CommerceRun | null
   return <section className="commerce">
     <small>Module Commerce</small>
     <h2>Importation des données</h2>
-    <div className="commerce-split">
+    {user?.upload && <div className="commerce-split">
       <article className="card">
         <h3>Analyse réelle · Classeur de ventes</h3>
+        {local===false && <p role="alert">Stockage local non confirmé. Vérifiez le service et la base locale.</p>}
+        {cloud===false && local && <p role="status">Cloud de test indisponible. Vous pouvez continuer en local.</p>}
         <p>Utilisez uniquement les cinq classeurs de recette synthétiques · 15 Mo maximum</p>
         <div className={drop ? 'commerce-drop dragging' : 'commerce-drop'}
           onDragOver={event => { event.preventDefault(); if (!busy) setDrop(true) }}
@@ -115,7 +125,7 @@ export default function CommerceImport({ run, onRun }: { run: CommerceRun | null
           <Download aria-hidden="true"/> Télécharger le modèle Excel
         </a>
       </article>
-    </div>
+    </div>}
     <article className="card">
       <h3>Mode démonstration</h3>
       <p>Rapports précalculés par le moteur sur les jeux de recette synthétiques. Le classeur sélectionné reste distinct de cette démonstration.</p>
@@ -133,16 +143,18 @@ export default function CommerceImport({ run, onRun }: { run: CommerceRun | null
           onClick={() => void submit({ type: 'demonstration', key: dataset })}>Charger le rapport de démonstration</button>
       </div>
     </article>
-    {conflict && file && <article className="card">
+    {conflict && file && <dialog ref={dialog} onCancel={()=>setConflict(false)} className="card" aria-label="Nouvelle version">
       <p>Les anciennes versions resteront consultables. Créer une nouvelle version pour les clés modifiées de ce classeur ?</p>
       <button className="commerce-button" onClick={() => void submit({ type: 'fichier', file }, true)}>Confirmer la nouvelle version</button>
-    </article>}
+      <button className="commerce-button secondary" onClick={()=>setConflict(false)}>Annuler</button>
+    </dialog>}
     {busy && <p role="status"><progress aria-label="Traitement en cours"/> {busy === 'fichier' ? 'Importation et analyse en cours…' : 'Chargement du rapport de démonstration…'}</p>}
     {analysisError && <p className="commerce-error" role="alert">{analysisError}</p>}
     {showReport && run && <article className="card">
       <CommerceOrigin run={run}/>
       <h3>{run.report.fichier}</h3>
       <p role="status">{run.report.rejet ? 'Importation refusée · Analyse indisponible' : run.mode === 'fichier' ? 'Analyse terminée · Rapport enregistré' : 'Rapport disponible'}</p>
+      {run.report.unchanged && <p role="status">Classeur identique au dernier import. Rapport existant réutilisé.</p>}
       <QualitySummary report={run.report}/>
       {!run.report.rejet && <Link className="commerce-button" to="/resultat">Consulter les résultats</Link>}
     </article>}
