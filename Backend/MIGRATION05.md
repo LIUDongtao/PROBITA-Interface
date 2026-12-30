@@ -48,12 +48,16 @@ Depuis `Backend`, lancer séparément les contrôles suivants. `test_recette.py`
 .\.venv\Scripts\python.exe test_recette.py
 .\.venv\Scripts\python.exe test_repository.py --api
 .\.venv\Scripts\python.exe test_repository.py
-.\.venv\Scripts\python.exe check05.py
 .\.venv\Scripts\python.exe check_api.py
+.\.venv\Scripts\python.exe check05.py
 .\.venv\Scripts\python.exe check_sync.py
 .\.venv\Scripts\python.exe -m pip install playwright
+.\.venv\Scripts\python.exe check_api.py
+.\.venv\Scripts\python.exe check_api.py
 .\.venv\Scripts\python.exe check_ui.py
 ```
+
+Sur des copies vierges, lancer d’abord check_api.py pour obtenir au moins un rapport lisible par check05.py. Les deux passages supplémentaires de check_api.py créent assez de lots pour que le bouton « Suivant » de la recette Chrome soit actif (plus de dix lots). On peut les omettre si la copie possède déjà deux pages. Le compte et les lots de ces scripts sont réservés au tenant de recette nº 1. Ne pas utiliser cette procédure sur des données réelles.
 
 Le scénario de synchronisation arrête et redémarre les deux copies et simule des interruptions de processus. Le test Chrome exige Google Chrome installé, une construction préalable de l’interface et les ports 8000 et 5173 libres. Les tests ne doivent pas tourner en parallèle. Après la recette, arrêter les copies depuis la même console.
 
